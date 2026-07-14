@@ -14,10 +14,19 @@ class HighlightedText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Dynamically check if the app is in Dark Mode
+    final bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
+    // Set colors based on the current theme
+    final Color defaultTextColor = isDarkMode ? Colors.white70 : Colors.black87;
+    final Color unhighlightedColor = isDarkMode
+        ? Colors.white38
+        : Colors.black38;
+
     if (query.isEmpty || !fullText.startsWith(query)) {
       return Text(
         fullText,
-        style: const TextStyle(fontSize: 16, color: Colors.black87),
+        style: TextStyle(fontSize: 16, color: defaultTextColor),
       );
     }
 
@@ -26,7 +35,7 @@ class HighlightedText extends StatelessWidget {
 
     return RichText(
       text: TextSpan(
-        style: const TextStyle(color: Colors.black87, fontSize: 16.0),
+        style: TextStyle(color: defaultTextColor, fontSize: 16.0),
         children: [
           TextSpan(
             text: matchedPart,
@@ -37,7 +46,7 @@ class HighlightedText extends StatelessWidget {
           ),
           TextSpan(
             text: remainingPart,
-            style: const TextStyle(color: Colors.black38),
+            style: TextStyle(color: unhighlightedColor),
           ),
         ],
       ),

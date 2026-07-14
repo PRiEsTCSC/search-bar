@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
-
 import 'screens/autocomplete_screen.dart';
 
-/// The root widget for the Local Autocomplete application.
-///
-/// Configures the Material theme and sets [AutocompleteScreen] as the home.
 class LocalAutocompleteApp extends StatelessWidget {
   const LocalAutocompleteApp({super.key});
 
@@ -16,6 +12,14 @@ class LocalAutocompleteApp extends StatelessWidget {
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
       ),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.teal,
+          brightness: Brightness.dark,
+        ),
+      ),
+      themeMode: ThemeMode.system,
       home: const AutocompleteScreen(),
     );
   }

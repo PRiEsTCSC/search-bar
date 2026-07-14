@@ -24,9 +24,26 @@ class AutocompleteService {
     _isLoaded = true;
   }
 
-  List<String> getSuggestions(String query, {int limit = 5}) {
+  /// Added [matchAnywhere] flag to support searching within the whole word.
+  List<String> getSuggestions(
+    String query, {
+    int limit = 5,
+    bool matchAnywhere = false,
+  }) {
     if (_trie == null || query.length < 2) return [];
-    return _trie!.searchPrefix(query.trim().toLowerCase(), limit: limit);
+    
+    final normalizedQuery = query.trim().toLowerCase();
+
+    if (matchAnywhere) {
+      // Lazy iterable: .take(limit) ensures we stop scanning the moment we find enough results.
+      return _allWords
+          .where((w) => w.contains(normalizedQuery))
+          .take(limit)
+          .toList();
+    }
+
+    // Default to strict prefix search using the Trie
+    return _trie!.searchPrefix(normalizedQuery, limit: limit);
   }
 
   List<String> getAllWords() => _allWords;

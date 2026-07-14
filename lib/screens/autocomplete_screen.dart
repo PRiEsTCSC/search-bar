@@ -16,7 +16,10 @@ class _AutocompleteScreenState extends State<AutocompleteScreen> {
   String _currentQuery = '';
   bool _isLoading = true;
   String? _errorMessage;
-  bool _showMore = false;
+
+  // --- New User Settings ---
+  bool _matchAnywhere = false;
+  double _maxResults = 10; // Default limit
 
   @override
   void initState() {
@@ -43,12 +46,113 @@ class _AutocompleteScreenState extends State<AutocompleteScreen> {
     super.dispose();
   }
 
+  /// Triggers the animated pop-up modal when a word is tapped
+  void _showWordModal(String word) {
+    showGeneralDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: "Dismiss",
+      transitionDuration: const Duration(milliseconds: 300),
+      pageBuilder: (context, animation, secondaryAnimation) {
+        return Center(
+          child: ScaleTransition(
+            // Creates the "pop" effect
+            scale: CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutBack,
+            ),
+            child: FadeTransition(
+              opacity: animation,
+              child: AlertDialog(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.check_circle,
+                      color: Colors.teal,
+                      size: 64,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      word,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.teal,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text("Close"),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Local Trilingual Search'),
         centerTitle: true,
+      ),
+      // --- Sidebar Drawer Added Here ---
+      drawer: Drawer(
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(16.0),
+                child: Text(
+                  'Search Settings',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
+              ),
+              const Divider(height: 1),
+              SwitchListTile(
+                title: const Text('Match Anywhere'),
+                subtitle: const Text('Find query anywhere in the word'),
+                value: _matchAnywhere,
+                activeColor: Colors.teal,
+                onChanged: (val) {
+                  setState(() => _matchAnywhere = val);
+                  Navigator.pop(context); // Close drawer on change
+                },
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 8.0,
+                ),
+                child: Text(
+                  'Max Results: ${_maxResults.toInt()}',
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ),
+              Slider(
+                value: _maxResults,
+                min: 1,
+                max: 100,
+                divisions: 99,
+                label: _maxResults.toInt().toString(),
+                activeColor: Colors.teal,
+                onChanged: (val) => setState(() => _maxResults = val),
+              ),
+            ],
+          ),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: _loadDictionary,
@@ -58,8 +162,7 @@ class _AutocompleteScreenState extends State<AutocompleteScreen> {
             ? _buildErrorState()
             : Padding(
                 padding: const EdgeInsets.all(16.0),
-                child: Column(
-                      children: [_buildAutocomplete()]),
+                child: Column(children: [_buildAutocomplete()]),
               ),
       ),
     );
@@ -90,16 +193,19 @@ class _AutocompleteScreenState extends State<AutocompleteScreen> {
         _currentQuery = query;
         if (query.length < 2) return const Iterable.empty();
 
-        final limit = _showMore ? 15 : 5;
-        return _service.getSuggestions(query, limit: limit);
+        // Use user-defined settings
+        return _service.getSuggestions(
+          query,
+          limit: _maxResults.toInt(),
+          matchAnywhere: _matchAnywhere,
+        );
       },
       onSelected: (selection) {
-        debugPrint('Selected: $selection');
         FocusScope.of(context).unfocus();
+        _showWordModal(selection); // Trigger modal
       },
       optionsViewBuilder: (context, onSelected, options) {
         final query = _currentQuery;
-        final hasMore = options.length >= (_showMore ? 15 : 5);
 
         return Align(
           alignment: Alignment.topLeft,
@@ -127,7 +233,7 @@ class _AutocompleteScreenState extends State<AutocompleteScreen> {
                     Padding(
                       padding: const EdgeInsets.all(8.0),
                       child: Text(
-                        '${options.length} suggestion${options.length > 1 ? 's' : ''}',
+                        'Showing ${options.length} results',
                         style: const TextStyle(
                           fontSize: 12,
                           color: Colors.grey,
@@ -135,29 +241,30 @@ class _AutocompleteScreenState extends State<AutocompleteScreen> {
                       ),
                     ),
                   Expanded(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: options.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final option = options.elementAt(index);
-                        return RepaintBoundary(
-                          child: ListTile(
-                            title: HighlightedText(
-                              fullText: option,
-                              query: query,
+                    // Added Scrollbar to fix the display bug visually
+                    child: Scrollbar(
+                      thumbVisibility: true,
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: options.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final option = options.elementAt(index);
+                          return RepaintBoundary(
+                            child: ListTile(
+                              title: HighlightedText(
+                                fullText: option,
+                                query: query,
+                              ),
+                              onTap: () => onSelected(
+                                option,
+                              ), // This routes to onSelected above
                             ),
-                            onTap: () => onSelected(option),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
                   ),
-                  if (hasMore && !_showMore)
-                    TextButton(
-                      onPressed: () => setState(() => _showMore = true),
-                      child: const Text('Show more results'),
-                    ),
                 ],
               ),
             ),
@@ -184,7 +291,7 @@ class _AutocompleteScreenState extends State<AutocompleteScreen> {
                     onPressed: () {
                       textController.clear();
                       _currentQuery = '';
-                      setState(() => _showMore = false);
+                      setState(() {});
                     },
                   )
                 : null,
